@@ -6,15 +6,32 @@ import lombok.ToString;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.time.Duration;
 
 @Data
 public class P03_AdminPage {
     public WebDriver driver;
     static String employeeName;
+    // Unique per run: the OrangeHRM demo is shared, so a fixed username can collide with
+    // another visitor's user (or a leftover from an earlier run) and the wrong row gets deleted.
+    static final String NEW_USERNAME = "MoMagdi" + (System.currentTimeMillis() % 1_000_000);
 
     //Constructor
     public P03_AdminPage(WebDriver driver) {
         this.driver = driver;
+    }
+
+    private WebDriverWait await() {
+        return new WebDriverWait(driver, Duration.ofSeconds(20));
+    }
+
+    /** Waits until the users table has finished loading (the loader spinner is gone and rows are rendered). */
+    private void waitForTable() {
+        await().until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector(".oxd-loading-spinner")));
+        await().until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".oxd-table-body .oxd-table-card")));
     }
 
     //Locators
@@ -38,12 +55,16 @@ public class P03_AdminPage {
         return driver.findElement(By.xpath("(//label[text()='Employee Name' or text()='Nombre del Empleado']//following::input)[1]"));
     }
 
-    private WebElement employeeNameSelect() {
-            return driver.findElement(By.xpath("(//div[@role='listbox'])[1]"));
-    }
-
     private WebElement getEmployeeNameEle() {
         return driver.findElement(By.xpath("(//div[@class=\"oxd-table-cell oxd-padding-cell\"])[4]"));
+    }
+
+    /** Replaces whatever is in the Username field (a previous search may have left a filter there). */
+    private void typeUserName(String value) {
+        WebElement input = userNameInput();
+        input.sendKeys(org.openqa.selenium.Keys.chord(org.openqa.selenium.Keys.CONTROL, "a"), org.openqa.selenium.Keys.BACK_SPACE);
+        input.sendKeys(org.openqa.selenium.Keys.chord(org.openqa.selenium.Keys.COMMAND, "a"), org.openqa.selenium.Keys.BACK_SPACE);
+        input.sendKeys(value);
     }
 
     private WebElement userNameInput() {
@@ -86,25 +107,28 @@ public class P03_AdminPage {
         getAddBtn().click();
     }
 
-    public void fillRequiredFields() throws InterruptedException {
+    public void fillRequiredFields() {
         userRoleDropdown().click();
         userRoleSelect().click();
         statusDropdown().click();
         statusSelect().click();
         employeeNameInput().sendKeys(employeeName);
-        Thread.sleep(3000);
-        employeeNameSelect().click();
-        userNameInput().sendKeys("MoMagdi");
+        // Wait for the autocomplete suggestion instead of sleeping a fixed 3 seconds
+        await().until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//div[@role='listbox']//div[@role='option'][not(contains(.,'Searching'))]"))).click();
+        userNameInput().sendKeys(NEW_USERNAME);
         passwordInput().sendKeys("MoMagdiPass@1");
         confirmPasswordInput().sendKeys("MoMagdiPass@1");
     }
 
-    public void clickOnSaveBtn() throws InterruptedException {
+    public void clickOnSaveBtn() {
         getSaveBtn().click();
-        Thread.sleep(1500);
+        // Saving redirects back to the users list
+        await().until(ExpectedConditions.urlContains("viewSystemUsers"));
     }
 
     public int getNumberOfRecords() {
+        waitForTable();
         String Txt = getNumberOfRecordsEle().getText();
         String numberString = Txt.replaceAll("[^0-9]", "");
         int currentRecordsNumber = Integer.parseInt(numberString);
@@ -117,12 +141,36 @@ public class P03_AdminPage {
     }
 
     public void searchWithUserName() {
-        userNameInput().sendKeys("MoMagdi");
+        waitForTable();
+        typeUserName(NEW_USERNAME);
         getSearchBtn().click();
+        // Wait until the table shows only the user created in this run before anything is deleted
+        await().until(d -> {
+            var rows = d.findElements(By.cssSelector(".oxd-table-body .oxd-table-card"));
+            return rows.size() == 1 && rows.get(0).getText().contains(NEW_USERNAME);
+        });
+    }
+
+    /**
+     * Number of users whose username is this run's NEW_USERNAME (0 or 1).
+     * The demo site is shared, so the global "(N) Records Found" changes whenever other visitors
+     * add or delete users; counting only our own user keeps the add/delete checks deterministic.
+     */
+    public int countOwnUser() {
+        driver.navigate().refresh();
+        await().until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector(".oxd-loading-spinner")));
+        typeUserName(NEW_USERNAME);
+        getSearchBtn().click();
+        await().until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector(".oxd-loading-spinner")));
+        String digits = getNumberOfRecordsEle().getText().replaceAll("[^0-9]", "");
+        return digits.isEmpty() ? 0 : Integer.parseInt(digits); // "No Records Found" -> 0
     }
 
     public void deleteNewUserName() {
+        waitForTable();
         getDeleteBtn().click();
         confirmDeleteBtn().click();
+        // Wait for the "Successfully Deleted" toast, so the delete has really happened on the server
+        await().until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".oxd-toast--success")));
     }
 }

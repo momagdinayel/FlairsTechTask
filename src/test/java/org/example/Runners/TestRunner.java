@@ -8,7 +8,7 @@ import io.cucumber.testng.CucumberOptions;
                 features = "src/main/resources/features",
                 glue = {"org.example.StepDefinition"},
                 plugin = {"pretty",
-                        "io.qameta.allure.cucumber7jvm.AllureCucumber7Jvm",
+                        "io.qameta.allure.cucumber8jvm.AllureCucumber8Jvm",
                         "html:target/cucumber.html",
                         "json:target/cucumber.json",
                         "junit:target/cukes.xml",
