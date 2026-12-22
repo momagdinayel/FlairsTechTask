@@ -6,6 +6,10 @@ import lombok.ToString;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.time.Duration;
 
 @Data
 public class P03_AdminPage {
@@ -15,6 +19,16 @@ public class P03_AdminPage {
     //Constructor
     public P03_AdminPage(WebDriver driver) {
         this.driver = driver;
+    }
+
+    private WebDriverWait await() {
+        return new WebDriverWait(driver, Duration.ofSeconds(20));
+    }
+
+    /** Waits until the users table has finished loading (the loader spinner is gone and rows are rendered). */
+    private void waitForTable() {
+        await().until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector(".oxd-loading-spinner")));
+        await().until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".oxd-table-body .oxd-table-card")));
     }
 
     //Locators
@@ -36,10 +50,6 @@ public class P03_AdminPage {
 
     private WebElement employeeNameInput() {
         return driver.findElement(By.xpath("(//label[text()='Employee Name' or text()='Nombre del Empleado']//following::input)[1]"));
-    }
-
-    private WebElement employeeNameSelect() {
-            return driver.findElement(By.xpath("(//div[@role='listbox'])[1]"));
     }
 
     private WebElement getEmployeeNameEle() {
@@ -86,25 +96,28 @@ public class P03_AdminPage {
         getAddBtn().click();
     }
 
-    public void fillRequiredFields() throws InterruptedException {
+    public void fillRequiredFields() {
         userRoleDropdown().click();
         userRoleSelect().click();
         statusDropdown().click();
         statusSelect().click();
         employeeNameInput().sendKeys(employeeName);
-        Thread.sleep(3000);
-        employeeNameSelect().click();
+        // Wait for the autocomplete suggestion instead of sleeping a fixed 3 seconds
+        await().until(ExpectedConditions.elementToBeClickable(
+                By.xpath("//div[@role='listbox']//div[@role='option'][not(contains(.,'Searching'))]"))).click();
         userNameInput().sendKeys("MoMagdi");
         passwordInput().sendKeys("MoMagdiPass@1");
         confirmPasswordInput().sendKeys("MoMagdiPass@1");
     }
 
-    public void clickOnSaveBtn() throws InterruptedException {
+    public void clickOnSaveBtn() {
         getSaveBtn().click();
-        Thread.sleep(1500);
+        // Saving redirects back to the users list
+        await().until(ExpectedConditions.urlContains("viewSystemUsers"));
     }
 
     public int getNumberOfRecords() {
+        waitForTable();
         String Txt = getNumberOfRecordsEle().getText();
         String numberString = Txt.replaceAll("[^0-9]", "");
         int currentRecordsNumber = Integer.parseInt(numberString);
@@ -122,7 +135,9 @@ public class P03_AdminPage {
     }
 
     public void deleteNewUserName() {
+        waitForTable();
         getDeleteBtn().click();
         confirmDeleteBtn().click();
+        await().until(ExpectedConditions.invisibilityOfElementLocated(By.cssSelector(".oxd-dialog-container-default")));
     }
 }

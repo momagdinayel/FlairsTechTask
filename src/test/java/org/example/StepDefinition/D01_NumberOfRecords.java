@@ -9,9 +9,11 @@ import io.cucumber.java.en.And;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
-import io.github.bonigarcia.wdm.WebDriverManager;
 import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.edge.EdgeDriver;
+import org.openqa.selenium.chrome.ChromeDriver;
+import org.openqa.selenium.chrome.ChromeOptions;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
 import org.testng.Assert;
 import org.testng.asserts.SoftAssert;
 import java.time.Duration;
@@ -24,7 +26,7 @@ public class D01_NumberOfRecords {
     @Given("user navigate to {string}")
     public void userNavigateTo(String url) {
         driver.get(url);
-        driver.manage().timeouts().implicitlyWait(Duration.ofMinutes(2));
+        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(15));
     }
 
     @Then("user login with {string} and {string}")
@@ -39,6 +41,8 @@ public class D01_NumberOfRecords {
 
     @Then("user logged in successfully")
     public void userLoggedInSuccessfully() {
+        // Login redirects asynchronously; wait for the dashboard URL instead of checking immediately.
+        new WebDriverWait(driver, Duration.ofSeconds(30)).until(ExpectedConditions.urlContains("dashboard"));
         SoftAssert soft = new SoftAssert();
         soft.assertTrue(driver.getCurrentUrl().contains("dashboard"), "Verify URl After Logging in");
         soft.assertTrue(new P02_DashboardPage(driver).getUserDropDown().isDisplayed(), "Verify user DropDown Menu is presented");
@@ -64,12 +68,12 @@ public class D01_NumberOfRecords {
     }
 
     @When("user fill the required data")
-    public void userFillTheRequiredData() throws InterruptedException {
+    public void userFillTheRequiredData() {
         new P03_AdminPage(driver).fillRequiredFields();
     }
 
     @And("user click on Save Button")
-    public void userClickOnSaveButton() throws InterruptedException {
+    public void userClickOnSaveButton() {
         new P03_AdminPage(driver).clickOnSaveBtn();
     }
 
@@ -92,9 +96,8 @@ public class D01_NumberOfRecords {
     }
 
     @Then("Verify number of records Decreased")
-    public void verifyNumberOfRecordsDecreasedBy() throws InterruptedException {
+    public void verifyNumberOfRecordsDecreasedBy() {
         new P02_DashboardPage(driver).clickOnAdminBtn();
-        Thread.sleep(1500);
         currentRecordsNumber = new P03_AdminPage(driver).getNumberOfRecords();
         System.out.println("Number of Records found: " + currentRecordsNumber);
         Assert.assertEquals(currentRecordsNumber, recordNumber);
@@ -102,9 +105,18 @@ public class D01_NumberOfRecords {
 
     @BeforeAll
     public static void setUp() {
-        WebDriverManager.edgedriver().setup();
-        driver = new EdgeDriver();
-        driver.manage().window().maximize();
+        // Selenium Manager (built into Selenium 4.6+) downloads the matching driver automatically.
+        // Run headless in CI with: mvn test -Dheadless=true
+        boolean headless = Boolean.parseBoolean(System.getProperty("headless", "false"));
+        ChromeOptions options = new ChromeOptions();
+        if (headless) {
+            options.addArguments("--headless=new", "--window-size=1920,1080");
+        }
+        driver = new ChromeDriver(options);
+        if (!headless) {
+            // maximize() shrinks a headless window to 800x600, which switches OrangeHRM to its mobile layout
+            driver.manage().window().maximize();
+        }
     }
 
     @AfterAll
