@@ -68,7 +68,7 @@ On CI, all reports are uploaded as the **test-reports** artifact of each run.
 
 ## Notes
 
-- The demo site resets its data regularly, and other visitors edit it too, so the count is read fresh at the start of every run.
+- The demo site is shared: other visitors add and delete users at the same time, so the global "(N) Records Found" can change between two steps. The suite still prints that number, but the add/delete assertions count only the test user it creates, whose username is unique per run (`MoMagdi` + a number).
 - The test user created in scenario 3 is deleted again in scenario 4.
 - Every locator also matches the Spanish UI labels, so the suite works when the demo's language is switched.
 

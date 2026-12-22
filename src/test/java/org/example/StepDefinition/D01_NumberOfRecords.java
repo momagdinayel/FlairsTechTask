@@ -21,6 +21,8 @@ import java.time.Duration;
 public class D01_NumberOfRecords {
     public static WebDriver driver;
     public static int recordNumber, currentRecordsNumber;
+    // Count of this run's own test user before it is added (always 0: the username is unique per run)
+    public static int ownUserCountBefore;
 
     // Scenario 1: user login with valid data
     @Given("user navigate to {string}")
@@ -59,6 +61,7 @@ public class D01_NumberOfRecords {
     public void getTheNumberIfRecords() {
         recordNumber = new P03_AdminPage(driver).getNumberOfRecords();
         System.out.println("Number of Records found: " + recordNumber);
+        ownUserCountBefore = new P03_AdminPage(driver).countOwnUser();
     }
 
     // Scenario 3: Add new Record and Verify Number of Records
@@ -80,8 +83,9 @@ public class D01_NumberOfRecords {
     @Then("Verify number of records increased by {int}")
     public void verifyNumberOfRecordsIncreasedBy(int num) {
         currentRecordsNumber = new P03_AdminPage(driver).getNumberOfRecords();
-        System.out.println("Number of Records found: " + currentRecordsNumber);
-        Assert.assertEquals(currentRecordsNumber - recordNumber, num);
+        System.out.println("Number of Records found: " + currentRecordsNumber + " (all users, shared demo)");
+        int ownUserCountAfter = new P03_AdminPage(driver).countOwnUser();
+        Assert.assertEquals(ownUserCountAfter - ownUserCountBefore, num, "records for the new user after adding it");
     }
 
     // Scenario 4: Remove Record and Verify Number of Records
@@ -99,8 +103,8 @@ public class D01_NumberOfRecords {
     public void verifyNumberOfRecordsDecreasedBy() {
         new P02_DashboardPage(driver).clickOnAdminBtn();
         currentRecordsNumber = new P03_AdminPage(driver).getNumberOfRecords();
-        System.out.println("Number of Records found: " + currentRecordsNumber);
-        Assert.assertEquals(currentRecordsNumber, recordNumber);
+        System.out.println("Number of Records found: " + currentRecordsNumber + " (all users, shared demo)");
+        Assert.assertEquals(new P03_AdminPage(driver).countOwnUser(), ownUserCountBefore, "records for the new user after deleting it");
     }
 
     @BeforeAll
